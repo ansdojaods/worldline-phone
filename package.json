@@ -1,0 +1,13 @@
+{
+  "name": "worldline-phone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check core.js && node --check index.js && node --check preview.js",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

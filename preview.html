@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>世界通讯 · 小手机预览</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        body { min-height: 100dvh; margin: 0; color: #1c2722; background: #dfe6e1; font-family: system-ui, sans-serif; }
+        .preview-copy { max-width: 680px; margin: 0 auto; padding: 28px 20px 180px; }
+        .preview-copy h1 { margin: 0 0 8px; font-size: 28px; }
+        .preview-copy p { max-width: 58ch; color: #52625a; line-height: 1.65; }
+        .preview-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+        .preview-toolbar button { padding: 8px 12px; border: 1px solid #aabbb0; border-radius: 7px; color: #234e3b; background: #f7faf7; cursor: pointer; }
+        .preview-toolbar button:hover { background: #dcece3; }
+    </style>
+</head>
+<body>
+    <main class="preview-copy">
+        <h1>世界通讯 · 小手机</h1>
+        <p>这是不连接 SillyTavern 的静态交互预览。浮动入口、联系人、消息、记忆、设置和小屏布局都由扩展入口本身渲染。</p>
+        <div class="preview-toolbar">
+            <button type="button" id="preview-receive">模拟正文完成</button>
+            <button type="button" id="preview-open">打开手机</button>
+            <button type="button" id="preview-reset">重置预览数据</button>
+        </div>
+    </main>
+    <script type="module" src="preview.js"></script>
+</body>
+</html>

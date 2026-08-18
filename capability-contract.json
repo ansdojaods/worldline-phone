@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "minimum": {
+    "sillytavern": "1.18.0",
+    "tavernHelper": null
+  },
+  "requirements": [
+    {
+      "id": "host-context",
+      "owner": "sillytavern",
+      "symbol": "SillyTavern.getContext",
+      "required": true,
+      "fallback": null
+    },
+    {
+      "id": "prompt-injection",
+      "owner": "sillytavern",
+      "symbol": "SillyTavern.getContext().setExtensionPrompt",
+      "required": true,
+      "fallback": null
+    },
+    {
+      "id": "background-generation",
+      "owner": "sillytavern",
+      "symbol": "SillyTavern.getContext().generateRaw",
+      "required": false,
+      "fallback": "使用 generateQuietPrompt；两者都不可用时保留待同步状态并显示错误。"
+    }
+  ]
+}

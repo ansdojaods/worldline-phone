@@ -1,0 +1,14 @@
+{
+  "display_name": "世界通讯 · 小手机",
+  "name": "worldline-phone",
+  "description": "以通讯为核心的 SillyTavern 小手机扩展：好友、角色消息、私有记忆与正文注入。",
+  "author": "ansdojaods",
+  "version": "0.1.0",
+  "loading_order": 30,
+  "dependencies": [],
+  "js": "index.js",
+  "css": "style.css",
+  "homePage": "https://github.com/ansdojaods/worldline-phone",
+  "auto_update": true,
+  "minimum_client_version": "1.18.0"
+}

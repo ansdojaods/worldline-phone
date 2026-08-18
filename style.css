@@ -1,0 +1,688 @@
+#worldline-phone-root {
+    --worldline-ink: #1c2722;
+    --worldline-muted: #6c7872;
+    --worldline-line: #d8dfda;
+    --worldline-paper: #f5f7f4;
+    --worldline-surface: #ffffff;
+    --worldline-deep: #24362d;
+    --worldline-accent: #357d60;
+    --worldline-accent-soft: #dcece3;
+    --worldline-warm: #d17852;
+    --worldline-warm-soft: #fae9df;
+    --worldline-danger: #b64d4d;
+    --worldline-shadow: 0 22px 60px rgba(25, 39, 31, 0.22);
+    color: var(--worldline-ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans CJK SC", sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+#worldline-phone-root,
+#worldline-phone-root * {
+    box-sizing: border-box;
+}
+
+#worldline-phone-root [hidden] {
+    display: none !important;
+}
+
+#worldline-phone-root button,
+#worldline-phone-root input,
+#worldline-phone-root textarea,
+#worldline-phone-root select {
+    font: inherit;
+}
+
+#worldline-phone-root button {
+    cursor: pointer;
+}
+
+#worldline-phone-root button:disabled,
+#worldline-phone-root input:disabled,
+#worldline-phone-root textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.52;
+}
+
+#worldline-phone-root button:focus-visible,
+#worldline-phone-root input:focus-visible,
+#worldline-phone-root textarea:focus-visible,
+#worldline-phone-root select:focus-visible {
+    outline: 3px solid rgba(53, 125, 96, 0.34);
+    outline-offset: 2px;
+}
+
+.worldline-launcher {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 2147483000;
+    width: 48px;
+    height: 48px;
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    border-radius: 50%;
+    color: #fff;
+    background: var(--worldline-deep);
+    box-shadow: 0 10px 28px rgba(22, 34, 27, 0.3);
+    transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.worldline-launcher:hover {
+    transform: translateY(-2px);
+    background: #315747;
+}
+
+.worldline-launcher i {
+    font-size: 18px;
+}
+
+.worldline-launcher-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 4px;
+    border: 2px solid #fff;
+    border-radius: 10px;
+    color: #fff;
+    background: var(--worldline-warm);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 15px;
+}
+
+.worldline-phone {
+    position: fixed;
+    right: 20px;
+    bottom: 78px;
+    z-index: 2147482999;
+    display: flex;
+    flex-direction: column;
+    width: min(390px, calc(100vw - 40px));
+    height: min(720px, calc(100dvh - 100px));
+    min-height: 440px;
+    overflow: hidden;
+    border: 1px solid rgba(22, 38, 29, 0.2);
+    border-radius: 26px;
+    background: var(--worldline-paper);
+    box-shadow: var(--worldline-shadow);
+}
+
+.worldline-statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 45px;
+    padding: 8px 12px 7px 17px;
+    color: #f8fbf8;
+    background: var(--worldline-deep);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+}
+
+.worldline-statusbar strong {
+    margin-left: 18px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.worldline-statusbar .worldline-icon-button {
+    width: 30px;
+    height: 30px;
+    color: #e4eee7;
+}
+
+.worldline-syncbar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 6px 10px 6px 14px;
+    border-bottom: 1px solid var(--worldline-line);
+    color: var(--worldline-muted);
+    background: #eef3ef;
+    font-size: 11px;
+}
+
+.worldline-syncbar > span[data-role="sync-message"] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.worldline-sync-dot {
+    flex: 0 0 auto;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--worldline-accent);
+}
+
+.worldline-sync-dot[data-phase="pending"] {
+    background: var(--worldline-warm);
+}
+
+.worldline-sync-dot[data-phase="running"] {
+    background: #4a8eb0;
+    animation: worldline-pulse 1s ease-in-out infinite;
+}
+
+.worldline-sync-dot[data-phase="error"] {
+    background: var(--worldline-danger);
+}
+
+.worldline-sync-button,
+.worldline-primary-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 5px 9px;
+    border: 1px solid rgba(53, 125, 96, 0.35);
+    border-radius: 7px;
+    color: var(--worldline-accent);
+    background: var(--worldline-surface);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.worldline-sync-button {
+    flex: 0 0 auto;
+    margin-left: auto;
+    min-height: 25px;
+    padding: 3px 7px;
+    border-color: transparent;
+    background: transparent;
+}
+
+.worldline-sync-button:hover,
+.worldline-primary-button:hover {
+    border-color: var(--worldline-accent);
+    background: var(--worldline-accent-soft);
+}
+
+.worldline-screen {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.worldline-screen > section {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #b9c8bf transparent;
+}
+
+.worldline-view-header,
+.worldline-chat-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 61px;
+    padding: 12px 14px 9px;
+    border-bottom: 1px solid var(--worldline-line);
+    background: var(--worldline-paper);
+}
+
+.worldline-view-header > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.worldline-view-header h2,
+.worldline-chat-header h2 {
+    margin: 0;
+    color: var(--worldline-ink);
+    font-size: 18px;
+    line-height: 1.2;
+}
+
+.worldline-view-header p,
+.worldline-chat-header p {
+    margin: 3px 0 0;
+    overflow: hidden;
+    color: var(--worldline-muted);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.worldline-icon-button {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--worldline-muted);
+    background: transparent;
+}
+
+.worldline-icon-button:hover {
+    color: var(--worldline-accent);
+    background: var(--worldline-accent-soft);
+}
+
+.worldline-list {
+    padding: 2px 10px 16px;
+}
+
+.worldline-contact-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 68px;
+    padding: 9px 5px;
+    border: 0;
+    border-bottom: 1px solid var(--worldline-line);
+    color: inherit;
+    background: transparent;
+    text-align: left;
+}
+
+.worldline-contact-row:hover {
+    background: rgba(220, 236, 227, 0.55);
+}
+
+.worldline-avatar {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid #b8cbbf;
+    border-radius: 13px;
+    color: var(--worldline-deep);
+    background: #e5efe9;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.worldline-avatar-small {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 11px;
+}
+
+.worldline-contact-copy {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.worldline-contact-copy strong {
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.worldline-contact-copy small {
+    overflow: hidden;
+    color: var(--worldline-muted);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.worldline-status {
+    flex: 0 0 auto;
+    max-width: 72px;
+    padding: 3px 6px;
+    border-radius: 5px;
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.worldline-status-accepted {
+    color: #286749;
+    background: var(--worldline-accent-soft);
+}
+
+.worldline-status-pending {
+    color: #96522f;
+    background: var(--worldline-warm-soft);
+}
+
+.worldline-status-declined {
+    color: #7f5555;
+    background: #f1e5e5;
+}
+
+.worldline-empty {
+    display: grid;
+    place-items: center;
+    min-height: 190px;
+    padding: 26px 24px;
+    color: var(--worldline-muted);
+    text-align: center;
+}
+
+.worldline-empty i {
+    margin-bottom: 10px;
+    color: #94a59b;
+    font-size: 28px;
+}
+
+.worldline-empty strong {
+    color: var(--worldline-ink);
+    font-size: 14px;
+}
+
+.worldline-empty p {
+    max-width: 270px;
+    margin: 5px 0 0;
+    font-size: 11px;
+}
+
+.worldline-chat-header {
+    min-height: 57px;
+    padding: 9px 10px;
+}
+
+.worldline-chat-header .worldline-icon-button:first-child {
+    margin-right: 0;
+}
+
+.worldline-chat-title {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.worldline-messages {
+    min-height: 270px;
+    padding: 14px 12px 10px;
+}
+
+.worldline-message-row {
+    display: flex;
+    margin: 7px 0;
+}
+
+.worldline-message-user {
+    justify-content: flex-end;
+}
+
+.worldline-message-contact,
+.worldline-message-system {
+    justify-content: flex-start;
+}
+
+.worldline-bubble {
+    max-width: 82%;
+    padding: 8px 10px 6px;
+    border: 1px solid var(--worldline-line);
+    border-radius: 12px 12px 12px 4px;
+    color: var(--worldline-ink);
+    background: var(--worldline-surface);
+    box-shadow: 0 1px 2px rgba(26, 40, 31, 0.04);
+}
+
+.worldline-message-user .worldline-bubble {
+    border-color: #bddbc9;
+    border-radius: 12px 12px 4px 12px;
+    background: var(--worldline-accent-soft);
+}
+
+.worldline-message-system .worldline-bubble {
+    border-style: dashed;
+    color: var(--worldline-muted);
+    background: #f0f3f0;
+}
+
+.worldline-bubble p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.worldline-bubble small {
+    display: block;
+    margin-top: 4px;
+    color: var(--worldline-muted);
+    font-size: 9px;
+    text-align: right;
+}
+
+.worldline-composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 7px;
+    padding: 8px 10px 10px;
+    border-top: 1px solid var(--worldline-line);
+    background: var(--worldline-paper);
+}
+
+.worldline-composer textarea {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-height: 96px;
+    resize: vertical;
+    padding: 8px 9px;
+    border: 1px solid var(--worldline-line);
+    border-radius: 8px;
+    color: var(--worldline-ink);
+    background: var(--worldline-surface);
+}
+
+.worldline-send-button {
+    color: #fff;
+    background: var(--worldline-accent);
+}
+
+.worldline-send-button:hover {
+    color: #fff;
+    background: #2c684f;
+}
+
+.worldline-contact-form,
+.worldline-settings {
+    display: grid;
+    gap: 10px;
+    padding: 12px 14px;
+}
+
+.worldline-contact-form label,
+.worldline-field {
+    display: grid;
+    gap: 4px;
+    color: var(--worldline-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.worldline-contact-form input,
+.worldline-contact-form textarea,
+.worldline-contact-form select,
+.worldline-field input,
+.worldline-field select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 9px;
+    border: 1px solid var(--worldline-line);
+    border-radius: 7px;
+    color: var(--worldline-ink);
+    background: var(--worldline-surface);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.worldline-contact-form textarea {
+    resize: vertical;
+}
+
+.worldline-contact-manager-list {
+    padding-top: 0;
+}
+
+.worldline-chat-header + .worldline-messages {
+    flex: 1 1 auto;
+    overflow-y: auto;
+}
+
+.worldline-memory-list {
+    padding: 5px 14px 20px;
+}
+
+.worldline-memory-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--worldline-line);
+}
+
+.worldline-memory-item > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.worldline-memory-item p {
+    margin: 5px 0 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.worldline-memory-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    color: var(--worldline-muted);
+    font-size: 10px;
+}
+
+.worldline-memory-meta span {
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #e9eeea;
+}
+
+.worldline-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--worldline-line);
+}
+
+.worldline-toggle-row span {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.worldline-toggle-row strong {
+    color: var(--worldline-ink);
+    font-size: 12px;
+}
+
+.worldline-toggle-row small {
+    color: var(--worldline-muted);
+    font-size: 10px;
+    font-weight: 400;
+}
+
+.worldline-toggle-row input {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--worldline-accent);
+}
+
+.worldline-settings-note {
+    margin: 0;
+    padding: 0 14px 20px;
+    color: var(--worldline-muted);
+    font-size: 10px;
+}
+
+.worldline-tabbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-height: 59px;
+    border-top: 1px solid var(--worldline-line);
+    background: var(--worldline-surface);
+}
+
+.worldline-tabbar button {
+    display: grid;
+    place-items: center;
+    gap: 3px;
+    min-width: 0;
+    border: 0;
+    color: var(--worldline-muted);
+    background: transparent;
+    font-size: 10px;
+}
+
+.worldline-tabbar button i {
+    font-size: 15px;
+}
+
+.worldline-tabbar button.is-active {
+    color: var(--worldline-accent);
+    font-weight: 700;
+}
+
+.worldline-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+@keyframes worldline-pulse {
+    0%, 100% { opacity: 0.42; }
+    50% { opacity: 1; }
+}
+
+@media (max-width: 520px) {
+    .worldline-launcher {
+        right: 12px;
+        bottom: 12px;
+    }
+
+    .worldline-phone {
+        right: 8px;
+        bottom: 68px;
+        width: calc(100vw - 16px);
+        height: min(720px, calc(100dvh - 78px));
+        min-height: 390px;
+        border-radius: 20px;
+    }
+
+    .worldline-view-header,
+    .worldline-chat-header {
+        padding-left: 11px;
+        padding-right: 11px;
+    }
+
+    .worldline-view-header h2,
+    .worldline-chat-header h2 {
+        font-size: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #worldline-phone-root * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
