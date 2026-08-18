@@ -8,10 +8,12 @@ import {
     buildSyncPrompt,
     createStore,
     deleteMemory,
+    ensureIncomingCandidate,
     hasPendingWork,
     markNarrativePending,
     normalizeStore,
     parseSyncResult,
+    resolveIncomingRequest,
 } from '../core.js';
 
 test('normalization creates a conversation for each contact', () => {
@@ -126,4 +128,85 @@ test('declined contact request does not remain pending forever', () => {
 
 test('an empty phone has no pending model work', () => {
     assert.equal(hasPendingWork(createStore()), false);
+});
+
+test('hidden incoming candidate is not injected into the main narrative', () => {
+    const store = ensureIncomingCandidate(createStore(), {
+        name: '林澄',
+        profile: '谨慎，不会无缘无故联系别人',
+    }).store;
+    assert.equal(store.contacts[0].status, 'candidate');
+    assert.equal(buildCommunicationInjection(store), '');
+});
+
+test('sync can expose a character-initiated request without accepting it for the user', () => {
+    let store = ensureIncomingCandidate(createStore(), { name: '林澄' }).store;
+    const contactId = store.contacts[0].id;
+    store = applySyncResult(store, {
+        updates: [{
+            contactId,
+            requestStatus: 'incoming',
+            relationship: '愿意保持联系的熟人',
+            replies: [{ text: '以后也可以在这里找我。' }],
+            memoryAdd: [],
+            memorySupersedeIds: [],
+        }],
+    });
+    assert.equal(store.contacts[0].status, 'incoming');
+    assert.equal(store.conversations[0].messages.at(-1).text, '以后也可以在这里找我。');
+    assert.match(buildCommunicationInjection(store), /用户尚未接受或拒绝/);
+});
+
+test('user can explicitly accept an incoming request', () => {
+    let store = ensureIncomingCandidate(createStore(), { name: '林澄' }).store;
+    const contactId = store.contacts[0].id;
+    store = applySyncResult(store, {
+        updates: [{
+            contactId,
+            requestStatus: 'incoming',
+            relationship: '',
+            replies: [],
+            memoryAdd: [],
+            memorySupersedeIds: [],
+        }],
+    });
+    store = resolveIncomingRequest(store, contactId, true);
+    assert.equal(store.contacts[0].status, 'accepted');
+    assert.match(store.conversations[0].messages.at(-1).text, /你接受了林澄/);
+});
+
+test('user can explicitly decline an incoming request', () => {
+    let store = ensureIncomingCandidate(createStore(), { name: '林澄' }).store;
+    const contactId = store.contacts[0].id;
+    store = applySyncResult(store, {
+        updates: [{
+            contactId,
+            requestStatus: 'incoming',
+            relationship: '',
+            replies: [],
+            memoryAdd: [],
+            memorySupersedeIds: [],
+        }],
+    });
+    store = resolveIncomingRequest(store, contactId, false);
+    assert.equal(store.contacts[0].status, 'declined');
+    assert.match(store.conversations[0].messages.at(-1).text, /你拒绝了林澄/);
+});
+
+test('manual outgoing add converts a hidden candidate into a pending request', () => {
+    let store = ensureIncomingCandidate(createStore(), { name: '林澄' }).store;
+    const result = addContact(store, { name: '林澄' });
+    store = result.store;
+    assert.equal(result.converted, true);
+    assert.equal(store.contacts[0].status, 'pending');
+    assert.equal(store.contacts[0].requestDirection, 'outgoing');
+    assert.match(store.conversations[0].messages.at(-1).text, /已发出建立联系/);
+});
+
+test('disabling proactive friend requests excludes hidden candidates from model work', () => {
+    const store = ensureIncomingCandidate(createStore(), { name: '林澄' }).store;
+    const settings = { allowIncomingRequests: false };
+    assert.equal(hasPendingWork(store, settings), false);
+    const prompt = buildSyncPrompt({ store, settings });
+    assert.deepEqual(JSON.parse(prompt.user).contacts, []);
 });

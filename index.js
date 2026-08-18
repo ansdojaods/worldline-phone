@@ -13,12 +13,14 @@ import {
     contactStatusLabel,
     createStore,
     deleteMemory,
+    ensureIncomingCandidate,
     hasPendingWork,
     markNarrativePending,
     memoryKindLabel,
     normalizeSettings,
     normalizeStore,
     parseSyncResult,
+    resolveIncomingRequest,
     updateSyncState,
 } from './core.js';
 
@@ -49,6 +51,19 @@ function getContext() {
         console.warn('[世界通讯] 无法读取 SillyTavern 上下文', error);
         return null;
     }
+}
+
+function currentCharacterInput(context = getContext()) {
+    const name = cleanText(context?.name2, 80);
+    const character = context?.characters?.[context?.characterId]
+        || context?.characters?.find?.(item => cleanText(item?.name, 80) === name)
+        || null;
+    return {
+        name,
+        profile: cleanText(character?.description, 800),
+        relationship: '当前主聊天角色',
+        channel: 'automatic',
+    };
 }
 
 function notify(message, tone = 'info') {
@@ -203,9 +218,9 @@ async function runSync({ force = false, reason = 'manual' } = {}) {
         return null;
     }
     const store = getStore();
-    if (!force && !hasPendingWork(store)) return null;
+    if (!force && !hasPendingWork(store, settings)) return null;
     const narrative = collectNarrative(store, { force });
-    if (!narrative.length && !hasPendingWork(store)) {
+    if (!narrative.length && !hasPendingWork(store, settings)) {
         notify('当前没有待同步的正文、好友请求或消息');
         return null;
     }
@@ -277,11 +292,18 @@ function onMessageReceived(messageId, source) {
     const context = getContext();
     const message = context?.chat?.[Number(messageId)];
     if (!message || message.is_user || message.is_system) return;
-    const store = getStore();
-    if (!store.contacts.some(contact => ['pending', 'accepted'].includes(contact.status))) return;
-    saveStore(markNarrativePending(store, Number(messageId)));
     const settings = getSettings();
-    if (settings.enabled && settings.autoSync) queueAutomaticSync();
+    if (!settings.enabled) return;
+    let store = getStore();
+    if (settings.allowIncomingRequests) {
+        store = ensureIncomingCandidate(store, currentCharacterInput(context)).store;
+    }
+    const syncableStatuses = settings.allowIncomingRequests
+        ? ['candidate', 'pending', 'accepted']
+        : ['pending', 'accepted'];
+    if (!store.contacts.some(contact => syncableStatuses.includes(contact.status))) return;
+    saveStore(markNarrativePending(store, Number(messageId)));
+    if (settings.autoSync) queueAutomaticSync();
 }
 
 function onGenerationStarted(_type, _options, dryRun) {
@@ -396,7 +418,9 @@ function initials(name) {
 }
 
 function sortedContacts(store) {
-    return [...store.contacts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return store.contacts
+        .filter(contact => contact.status !== 'candidate')
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 function conversationFor(store, contactId) {
@@ -446,7 +470,7 @@ function renderChats(store) {
     const list = element('div', 'worldline-list');
     const contacts = sortedContacts(store);
     if (!contacts.length) {
-        renderEmpty(list, '还没有联系人', '到“联系人”里添加当前角色或新联系人。');
+        renderEmpty(list, '还没有联系人', '你可以主动添加；角色也可能在正文结束后向你发出请求。');
     } else {
         for (const item of contacts) list.append(contactRow(item, conversationFor(store, item.id)));
     }
@@ -462,6 +486,28 @@ function renderConversation(view, store, contact) {
     title.append(element('h2', '', contact.name), element('p', '', `${contactStatusLabel(contact.status)} · ${CHANNELS[contact.channel]}`));
     header.append(back, avatar, title, iconButton('sync-now', 'fa-rotate', '立即同步'));
     view.append(header);
+
+    if (contact.status === 'incoming') {
+        const request = element('aside', 'worldline-incoming-request');
+        request.setAttribute('aria-label', `${contact.name}的联系请求`);
+        const copy = element('div');
+        copy.append(
+            element('strong', '', `${contact.name}想与你建立联系`),
+            element('p', '', '请求由角色在正文结束后主动发出，由你决定是否接受。'),
+        );
+        const actions = element('div', 'worldline-request-actions');
+        const decline = element('button', 'worldline-secondary-button', '拒绝');
+        decline.type = 'button';
+        decline.dataset.action = 'decline-incoming';
+        decline.dataset.contactId = contact.id;
+        const accept = element('button', 'worldline-primary-button', '接受');
+        accept.type = 'button';
+        accept.dataset.action = 'accept-incoming';
+        accept.dataset.contactId = contact.id;
+        actions.append(decline, accept);
+        request.append(copy, actions);
+        view.append(request);
+    }
 
     const messages = element('div', 'worldline-messages');
     if (!conversation?.messages.length) {
@@ -485,7 +531,12 @@ function renderConversation(view, store, contact) {
     input.name = 'message';
     input.rows = 1;
     input.maxLength = 1200;
-    input.placeholder = contact.status === 'accepted' ? '写消息…' : '等待对方接受联系请求';
+    input.placeholder = {
+        accepted: '写消息…',
+        incoming: '请先接受或拒绝联系请求',
+        declined: '未建立联系',
+        pending: '等待对方接受联系请求',
+    }[contact.status] || '暂时无法发送消息';
     input.disabled = contact.status !== 'accepted';
     input.setAttribute('aria-label', `给${contact.name}发消息`);
     const send = iconButton('submit-message', 'fa-paper-plane', '发送消息', 'worldline-send-button');
@@ -596,6 +647,7 @@ function renderSettings() {
     form.innerHTML = `
         <label class="worldline-toggle-row"><span><strong>启用扩展</strong><small>保留数据但暂停注入与同步</small></span><input type="checkbox" name="enabled" ${settings.enabled ? 'checked' : ''}></label>
         <label class="worldline-toggle-row"><span><strong>正文后自动同步</strong><small>每段 AI 正文完成后处理好友、回复与记忆</small></span><input type="checkbox" name="autoSync" ${settings.autoSync ? 'checked' : ''}></label>
+        <label class="worldline-toggle-row"><span><strong>允许角色主动加好友</strong><small>当前卡角色只在关系与通讯渠道合理时发出请求</small></span><input type="checkbox" name="allowIncomingRequests" ${settings.allowIncomingRequests ? 'checked' : ''}></label>
         <label class="worldline-toggle-row"><span><strong>允许角色主动消息</strong><small>只有正文提供自然动机时才可主动联系</small></span><input type="checkbox" name="allowProactiveMessages" ${settings.allowProactiveMessages ? 'checked' : ''}></label>
         <label class="worldline-toggle-row"><span><strong>注入正文</strong><small>把相关通讯与角色私有记忆交给主生成</small></span><input type="checkbox" name="injectionEnabled" ${settings.injectionEnabled ? 'checked' : ''}></label>
         <label class="worldline-field"><span>注入深度</span><input type="number" name="injectionDepth" min="0" max="8" value="${settings.injectionDepth}"></label>
@@ -620,7 +672,7 @@ function renderStatus(store) {
     if (dot) dot.dataset.phase = sync.phase;
     if (button) button.disabled = sync.phase === 'running';
 
-    const pendingCount = store.contacts.filter(contact => contact.status === 'pending').length
+    const pendingCount = store.contacts.filter(contact => ['pending', 'incoming'].includes(contact.status)).length
         + store.conversations.reduce((count, conversation) => count + conversation.messages.filter(item => item.status === 'pending').length, 0)
         + store.pendingNarrativeIds.length;
     const badge = runtime.root.querySelector('[data-role="pending-badge"]');
@@ -689,6 +741,11 @@ function handleClick(event) {
         render();
     }
     if (action === 'add-current-character') addCurrentCharacter();
+    if (action === 'accept-incoming' || action === 'decline-incoming') {
+        const accepted = action === 'accept-incoming';
+        saveStore(resolveIncomingRequest(getStore(), target.dataset.contactId, accepted), { immediate: true });
+        notify(accepted ? '已接受联系请求' : '已拒绝联系请求', accepted ? 'success' : 'info');
+    }
     if (action === 'delete-memory') {
         saveStore(deleteMemory(getStore(), target.dataset.contactId, target.dataset.memoryId));
         notify('记忆已删除', 'success');
@@ -744,19 +801,13 @@ function submitMessageForm(form) {
 }
 
 function addCurrentCharacter() {
-    const context = getContext();
-    const name = cleanText(context?.name2, 80);
-    if (!name) {
+    const character = currentCharacterInput();
+    if (!character.name) {
         notify('当前没有可读取的角色', 'error');
         return;
     }
     try {
-        const result = addContact(getStore(), {
-            name,
-            profile: cleanText(context?.characters?.[context?.characterId]?.description, 800),
-            relationship: '当前主聊天角色',
-            channel: 'automatic',
-        });
+        const result = addContact(getStore(), character);
         saveStore(updateSyncState(result.store, {
             phase: 'pending',
             message: '联系请求等待正文结束后同步',
@@ -784,6 +835,7 @@ function handleChange(event) {
     saveSettings({
         enabled: data.has('enabled'),
         autoSync: data.has('autoSync'),
+        allowIncomingRequests: data.has('allowIncomingRequests'),
         allowProactiveMessages: data.has('allowProactiveMessages'),
         injectionEnabled: data.has('injectionEnabled'),
         injectionDepth: Number(data.get('injectionDepth')),
@@ -822,7 +874,7 @@ function initialize() {
     refreshInjection();
     render();
     globalThis.worldlinePhone = {
-        version: '0.1.0',
+        version: '0.2.0',
         open: openPhone,
         close: closePhone,
         sync: () => runSync({ force: true, reason: 'manual' }),

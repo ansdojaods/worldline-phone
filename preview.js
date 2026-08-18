@@ -41,9 +41,13 @@ const context = {
         return JSON.stringify({
             updates: contact ? [{
                 contactId: contact.id,
-                requestStatus: contact.status === 'pending' ? 'accepted' : 'unchanged',
+                requestStatus: contact.status === 'candidate'
+                    ? 'incoming'
+                    : (contact.status === 'pending' ? 'accepted' : 'unchanged'),
                 relationship: '正在变得熟悉的朋友',
-                replies: contact.status === 'pending' ? [{ text: '好呀，等你回来告诉我一声。' }] : [],
+                replies: contact.status === 'candidate'
+                    ? [{ text: '既然已经聊了这么久，要不要也保持联系？' }]
+                    : (contact.status === 'pending' ? [{ text: '好呀，等你回来告诉我一声。' }] : []),
                 memoryAdd: [{ summary: '用户说下班后可能去河边散步。', kind: 'narrative', importance: 3 }],
                 memorySupersedeIds: [],
             }] : [],

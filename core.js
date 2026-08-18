@@ -17,12 +17,13 @@ export const DEFAULT_SETTINGS = Object.freeze({
     injectionEnabled: true,
     injectionDepth: 2,
     allowProactiveMessages: true,
+    allowIncomingRequests: true,
     maxMessagesPerConversation: 120,
     maxMemoriesPerContact: 40,
     responseLength: 1800,
 });
 
-const CONTACT_STATUSES = new Set(['pending', 'accepted', 'declined']);
+const CONTACT_STATUSES = new Set(['candidate', 'pending', 'incoming', 'accepted', 'declined']);
 const MESSAGE_STATUSES = new Set(['pending', 'sent']);
 const MEMORY_KINDS = new Set(['conversation', 'narrative', 'relationship', 'promise', 'preference']);
 
@@ -64,6 +65,7 @@ export function normalizeSettings(raw = {}) {
         injectionEnabled: raw.injectionEnabled !== false,
         injectionDepth: numberInRange(raw.injectionDepth, 0, 8, DEFAULT_SETTINGS.injectionDepth),
         allowProactiveMessages: raw.allowProactiveMessages !== false,
+        allowIncomingRequests: raw.allowIncomingRequests !== false,
         maxMessagesPerConversation: numberInRange(raw.maxMessagesPerConversation, 30, 300, DEFAULT_SETTINGS.maxMessagesPerConversation),
         maxMemoriesPerContact: numberInRange(raw.maxMemoriesPerContact, 10, 100, DEFAULT_SETTINGS.maxMemoriesPerContact),
         responseLength: numberInRange(raw.responseLength, 600, 6000, DEFAULT_SETTINGS.responseLength),
@@ -97,6 +99,9 @@ function normalizeContact(item = {}) {
         relationship: cleanText(item.relationship, 240) || '尚未建立稳定关系',
         channel,
         status: CONTACT_STATUSES.has(item.status) ? item.status : 'pending',
+        requestDirection: item.requestDirection === 'incoming' || ['candidate', 'incoming'].includes(item.status)
+            ? 'incoming'
+            : 'outgoing',
         createdAt: isoDate(item.createdAt),
         updatedAt: isoDate(item.updatedAt),
         acceptedAt: item.acceptedAt ? isoDate(item.acceptedAt) : null,
@@ -203,6 +208,22 @@ export function addContact(rawStore, input = {}) {
     const name = cleanText(input.name, 80);
     if (!name) throw new Error('联系人名称不能为空');
     const existing = store.contacts.find(contact => contact.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+    if (existing?.status === 'candidate') {
+        existing.status = 'pending';
+        existing.requestDirection = 'outgoing';
+        existing.updatedAt = new Date().toISOString();
+        const conversation = store.conversations.find(item => item.contactId === existing.id);
+        conversation.messages.push({
+            id: makeId('message'),
+            sender: 'system',
+            text: '已发出建立联系的请求，等待正文结束后同步结果。',
+            status: 'pending',
+            source: 'phone',
+            createdAt: new Date().toISOString(),
+        });
+        bump(store);
+        return { store, contact: existing, created: true, converted: true };
+    }
     if (existing) return { store, contact: existing, created: false };
 
     const contact = normalizeContact({
@@ -213,6 +234,7 @@ export function addContact(rawStore, input = {}) {
         relationship: input.relationship,
         channel: input.channel,
         status: 'pending',
+        requestDirection: 'outgoing',
     });
     store.contacts.push(contact);
     store.conversations.push({
@@ -230,6 +252,57 @@ export function addContact(rawStore, input = {}) {
     });
     bump(store);
     return { store, contact, created: true };
+}
+
+export function ensureIncomingCandidate(rawStore, input = {}) {
+    const store = normalizeStore(rawStore);
+    const name = cleanText(input.name, 80);
+    if (!name) return { store, contact: null, created: false };
+    const existing = store.contacts.find(contact => contact.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+    if (existing) return { store, contact: existing, created: false };
+
+    const contact = normalizeContact({
+        id: makeId('contact'),
+        name,
+        handle: input.handle,
+        profile: input.profile,
+        relationship: input.relationship || '当前主聊天角色',
+        channel: input.channel,
+        status: 'candidate',
+        requestDirection: 'incoming',
+    });
+    store.contacts.push(contact);
+    store.conversations.push({
+        id: makeId('conversation'),
+        contactId: contact.id,
+        messages: [],
+        updatedAt: new Date().toISOString(),
+    });
+    bump(store);
+    return { store, contact, created: true };
+}
+
+export function resolveIncomingRequest(rawStore, contactId, accepted) {
+    const store = normalizeStore(rawStore);
+    const contact = store.contacts.find(item => item.id === contactId);
+    if (!contact || contact.status !== 'incoming') return store;
+    const now = new Date().toISOString();
+    contact.status = accepted ? 'accepted' : 'declined';
+    contact.acceptedAt = accepted ? now : null;
+    contact.updatedAt = now;
+    const conversation = store.conversations.find(item => item.contactId === contact.id);
+    conversation?.messages.push({
+        id: makeId('message'),
+        sender: 'system',
+        text: accepted ? `你接受了${contact.name}的联系请求。` : `你拒绝了${contact.name}的联系请求。`,
+        status: 'sent',
+        source: 'phone',
+        createdAt: now,
+    });
+    if (conversation) conversation.updatedAt = now;
+    store.sync.phase = 'idle';
+    store.sync.message = accepted ? '已建立联系' : '已拒绝联系请求';
+    return bump(store);
 }
 
 export function appendUserMessage(rawStore, contactId, text, settings = DEFAULT_SETTINGS) {
@@ -277,10 +350,12 @@ export function markNarrativePending(rawStore, messageId) {
     return bump(store);
 }
 
-export function hasPendingWork(rawStore) {
+export function hasPendingWork(rawStore, rawSettings = {}) {
     const store = normalizeStore(rawStore);
+    const settings = normalizeSettings(rawSettings);
     if (store.pendingNarrativeIds.length) return true;
     if (store.contacts.some(contact => contact.status === 'pending')) return true;
+    if (settings.allowIncomingRequests && store.contacts.some(contact => contact.status === 'candidate')) return true;
     return store.conversations.some(conversation => conversation.messages.some(message => message.status === 'pending'));
 }
 
@@ -313,7 +388,8 @@ export function buildCommunicationInjection(rawStore, rawSettings = {}) {
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, 6);
     const pendingContacts = store.contacts.filter(contact => contact.status === 'pending').slice(0, 4);
-    if (!activeContacts.length && !pendingContacts.length) return '';
+    const incomingContacts = store.contacts.filter(contact => contact.status === 'incoming').slice(0, 4);
+    if (!activeContacts.length && !pendingContacts.length && !incomingContacts.length) return '';
 
     const lines = [
         '<worldline_phone_context>',
@@ -324,6 +400,10 @@ export function buildCommunicationInjection(rawStore, rawSettings = {}) {
 
     for (const contact of pendingContacts) {
         lines.push(`[待建立联系｜${contact.name}] ${channelRule(contact.channel)}`);
+    }
+
+    for (const contact of incomingContacts) {
+        lines.push(`[收到联系请求｜${contact.name}] 对方已主动请求建立联系，但用户尚未接受或拒绝。${channelRule(contact.channel)}`);
     }
 
     for (const contact of activeContacts) {
@@ -381,7 +461,12 @@ export function buildSyncPrompt({
 } = {}) {
     const store = normalizeStore(rawStore);
     const settings = normalizeSettings(rawSettings);
-    const contacts = store.contacts.map(contact => contactPromptRecord(
+    const contacts = store.contacts
+        .filter(contact => (
+            contact.status !== 'declined'
+            && (contact.status !== 'candidate' || settings.allowIncomingRequests)
+        ))
+        .map(contact => contactPromptRecord(
         contact,
         store.conversations.find(item => item.contactId === contact.id),
     ));
@@ -401,14 +486,15 @@ export function buildSyncPrompt({
         '硬规则：',
         '1. UI 像手机不代表世界存在现代即时通讯，必须遵守每个联系人的 channelRule。',
         '2. 角色只能使用自己从正文或通讯中合理获知的信息；后台看到不等于角色知道。',
-        '3. 好友请求只有在角色有合理渠道、动机和关系基础时才能 accepted；否则 pending 或 declined。',
-        '4. 对用户待同步消息给出符合角色口吻的回复；未实际送达时不要伪造已读或即时回复。',
-        '5. memoryAdd 只记录该角色真正会记住的事实、偏好、承诺或关系变化，避免重复已有记忆。',
-        '6. 通讯中的承诺和计划不是已完成事实。',
-        `7. 主聊天用户称呼是 ${cleanText(userName, 80) || '用户'}；当前卡角色是 ${cleanText(characterName, 80) || '未知'}。`,
+        '3. status=pending 表示用户主动联系角色，只有合理时才能 accepted；否则 pending 或 declined。',
+        '4. status=candidate 是隐藏的当前卡角色候选。只有角色确实会主动请求添加用户时，requestStatus 才能返回 incoming；否则必须 unchanged。不得替用户接受该请求。',
+        '5. 对用户待同步消息给出符合角色口吻的回复；未实际送达时不要伪造已读或即时回复。',
+        '6. memoryAdd 只记录该角色真正会记住的事实、偏好、承诺或关系变化，避免重复已有记忆。',
+        '7. 通讯中的承诺和计划不是已完成事实。',
+        `8. 主聊天用户称呼是 ${cleanText(userName, 80) || '用户'}；当前卡角色是 ${cleanText(characterName, 80) || '未知'}。`,
         settings.allowProactiveMessages
-            ? '8. 可以在正文明确提供动机时生成一条主动消息；没有自然动机就不要生成。'
-            : '8. 禁止主动发消息，只回复用户待同步消息或处理好友请求。',
+            ? '9. 已建立联系后，可以在正文明确提供动机时生成一条主动消息；没有自然动机就不要生成。'
+            : '9. 禁止主动发消息，只回复用户待同步消息或处理好友请求。',
     ].join('\n');
 
     const user = JSON.stringify({
@@ -416,7 +502,7 @@ export function buildSyncPrompt({
         latestNarrative: narrativeLines,
         contacts,
         outputNotes: {
-            requestStatus: 'accepted | declined | pending | unchanged',
+            requestStatus: 'incoming | accepted | declined | pending | unchanged',
             replies: '角色实际发出的消息数组；没有则为空数组',
             memoryAdd: '只增加必要的角色私有记忆',
             memorySupersedeIds: '旧记忆被新事实替代时填写其 id',
@@ -443,7 +529,7 @@ export const SYNC_JSON_SCHEMA = Object.freeze({
                     required: ['contactId', 'requestStatus', 'relationship', 'replies', 'memoryAdd', 'memorySupersedeIds'],
                     properties: {
                         contactId: { type: 'string' },
-                        requestStatus: { type: 'string', enum: ['accepted', 'declined', 'pending', 'unchanged'] },
+                        requestStatus: { type: 'string', enum: ['incoming', 'accepted', 'declined', 'pending', 'unchanged'] },
                         relationship: { type: 'string' },
                         replies: {
                             type: 'array',
@@ -498,7 +584,7 @@ export function parseSyncResult(value) {
     return {
         updates: parsed.updates.slice(0, 24).map(item => ({
             contactId: cleanText(item?.contactId, 100),
-            requestStatus: ['accepted', 'declined', 'pending', 'unchanged'].includes(item?.requestStatus)
+            requestStatus: ['incoming', 'accepted', 'declined', 'pending', 'unchanged'].includes(item?.requestStatus)
                 ? item.requestStatus
                 : 'unchanged',
             relationship: cleanText(item?.relationship, 240),
@@ -533,7 +619,11 @@ export function applySyncResult(rawStore, rawResult, {
         if (!contact) continue;
         const conversation = store.conversations.find(item => item.contactId === contact.id);
 
-        if (contact.status === 'pending' && ['accepted', 'declined', 'pending'].includes(update.requestStatus)) {
+        const becameIncoming = contact.status === 'candidate' && update.requestStatus === 'incoming';
+        if (becameIncoming) {
+            contact.status = 'incoming';
+            contact.requestDirection = 'incoming';
+        } else if (contact.status === 'pending' && ['accepted', 'declined', 'pending'].includes(update.requestStatus)) {
             contact.status = update.requestStatus;
             if (update.requestStatus === 'accepted') contact.acceptedAt = now;
         }
@@ -545,7 +635,20 @@ export function applySyncResult(rawStore, rawResult, {
             }
         }
 
-        if (conversation && contact.status === 'accepted') {
+        if (conversation && becameIncoming) {
+            const requestMessages = update.replies.length ? update.replies : [{ text: `${contact.name}请求与你建立联系。` }];
+            for (const reply of requestMessages) {
+                conversation.messages.push({
+                    id: makeId('message'),
+                    sender: 'contact',
+                    text: reply.text,
+                    status: 'sent',
+                    source: 'sync',
+                    createdAt: now,
+                });
+            }
+            conversation.updatedAt = now;
+        } else if (conversation && contact.status === 'accepted') {
             for (const reply of update.replies) {
                 conversation.messages.push({
                     id: makeId('message'),
@@ -615,7 +718,9 @@ export function updateSyncState(rawStore, patch = {}) {
 
 export function contactStatusLabel(status) {
     return {
+        candidate: '等待合适时机',
         pending: '待回应',
+        incoming: '请求添加你',
         accepted: '已建立联系',
         declined: '未建立联系',
     }[status] || '未知';

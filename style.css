@@ -357,6 +357,11 @@
     background: var(--worldline-warm-soft);
 }
 
+.worldline-status-incoming {
+    color: #2e5f78;
+    background: #e1edf2;
+}
+
 .worldline-status-declined {
     color: #7f5555;
     background: #f1e5e5;
@@ -441,6 +446,52 @@
     border-style: dashed;
     color: var(--worldline-muted);
     background: #f0f3f0;
+}
+
+.worldline-incoming-request {
+    display: grid;
+    gap: 9px;
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--worldline-line);
+    background: #edf4f0;
+}
+
+.worldline-incoming-request strong {
+    color: var(--worldline-ink);
+    font-size: 12px;
+}
+
+.worldline-incoming-request p {
+    margin: 3px 0 0;
+    color: var(--worldline-muted);
+    font-size: 10px;
+    line-height: 1.45;
+}
+
+.worldline-request-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.worldline-request-actions button {
+    min-width: 0;
+    min-height: 31px;
+}
+
+.worldline-secondary-button {
+    border: 1px solid var(--worldline-line);
+    border-radius: 7px;
+    color: var(--worldline-muted);
+    background: var(--worldline-surface);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.worldline-secondary-button:hover {
+    color: #7f5555;
+    border-color: #d5bcbc;
+    background: #f5eaea;
 }
 
 .worldline-bubble p {
